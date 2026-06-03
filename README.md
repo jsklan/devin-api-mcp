@@ -1,15 +1,28 @@
 # devin-api-mcp
 
-Two MCP servers providing **full Devin API coverage** — manage sessions, knowledge, playbooks, secrets, schedules, and attachments programmatically from any MCP client.
+MCP servers providing **full Devin API coverage** — manage sessions, knowledge, playbooks, secrets, schedules, and attachments programmatically from any MCP client — plus a documentation-only DeepWiki proxy.
 
-The existing [Devin MCP](https://docs.devin.ai/work-with-devin/devin-mcp) server only supports documentation/wiki lookups and asking questions about repositories. This package gives you everything else.
+The hosted [Devin MCP](https://docs.devin.ai/work-with-devin/devin-mcp) server bundles documentation lookups together with session/platform management in one server. This package splits those concerns: the `devin-api-*` servers give you everything except docs, and the `deepwiki` proxy gives you docs **only** (so it can't be confused for a delegation tool).
 
-## Two-Server Architecture
+## Servers
 
-This package exposes two MCP servers mirroring Devin's API versioning:
+This package exposes three MCP servers:
 
 - **devin-api-v1** — Legacy v1 API (19 tools). Uses a **personal API key** (`apk_user_` prefix).
 - **devin-api-v3** — v3 Organization API (33 tools). Uses a **service user key** (`cog_` prefix). Auto-discovers your `org_id` at startup via `/v3/self`.
+- **deepwiki** — a read-only **proxy** to the upstream Devin MCP (`https://mcp.devin.ai/mcp`, personal key) that re-exposes ONLY `ask_question`, `read_wiki_structure`, and `read_wiki_contents`. Private repos work (it authenticates with your personal key), but session/platform tools are filtered out — there is no way to create or manage a Devin session through it. Set the upstream with `DEEPWIKI_UPSTREAM_URL` (default `https://mcp.devin.ai/mcp`) and optionally `DEVIN_ORG_ID`.
+
+  ```json
+  {
+    "mcpServers": {
+      "deepwiki": {
+        "command": "npx",
+        "args": ["-y", "-p", "@jsklan/devin-api-mcp", "deepwiki"],
+        "env": { "DEVIN_PERSONAL_API_KEY": "your_personal_key_here" }
+      }
+    }
+  }
+  ```
 
 ## Setup
 

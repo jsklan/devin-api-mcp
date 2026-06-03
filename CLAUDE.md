@@ -8,14 +8,16 @@ MCP servers for the Devin REST API. TypeScript, built with `@modelcontextprotoco
 npm run build      # tsc → dist/
 npm run start:v1   # node dist/v1.js (legacy v1 API)
 npm run start:v3   # node dist/v3.js (v3 organization API)
+node dist/deepwiki.js   # doc-only DeepWiki proxy
 ```
 
-## Two-Server Architecture
+## Servers
 
-This package exposes two MCP servers:
+This package exposes three MCP servers:
 
 - **devin-api-v1** (`src/v1.ts`) — Legacy v1 API (19 tools). Uses `DEVIN_PERSONAL_API_KEY` (or `DEVIN_API_KEY` for backward compat). Personal API keys with `apk_user_` prefix.
 - **devin-api-v3** (`src/v3.ts`) — v3 Organization API (33 tools). Uses `DEVIN_SERVICE_API_KEY`. Service user keys with `cog_` prefix. Auto-discovers `org_id` via `/v3/self` at startup.
+- **deepwiki** (`src/deepwiki.ts`) — a documentation-only **proxy**. It is the odd one out: instead of wrapping the REST API, it connects as an MCP *client* to the upstream Devin MCP server (`https://mcp.devin.ai/mcp`, `DEVIN_PERSONAL_API_KEY`) and re-exposes ONLY the three read-only DeepWiki tools (`ask_question`, `read_wiki_structure`, `read_wiki_contents`). All session/knowledge/playbook/schedule tools are filtered out by construction — there is no way to create or manage a Devin session through it. This keeps "Devin = delegation (CLI)" and "DeepWiki = read-only arch/design (MCP)" cleanly separate.
 
 The v1/v3 split mirrors Devin's actual API versioning. Enterprise endpoints (`/v3/enterprise/...`) and beta endpoints (`/v3beta1/...`) are intentionally excluded.
 
@@ -25,6 +27,7 @@ The v1/v3 split mirrors Devin's actual API versioning. Enterprise endpoints (`/v
 src/
   v1.ts              — v1 server (legacy, all-in-one)
   v3.ts              — v3 server entry point
+  deepwiki.ts        — doc-only filtering proxy to mcp.devin.ai (client + server)
   v3/
     shared.ts         — v3 fetch helper, org_id init, pagination types
     sessions.ts       — session tools (14)

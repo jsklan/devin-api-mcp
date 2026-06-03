@@ -6,7 +6,8 @@
   "type": "module",
   "bin": {
     "devin-api-v1": "dist/v1.js",
-    "devin-api-v3": "dist/v3.js"
+    "devin-api-v3": "dist/v3.js",
+    "deepwiki": "dist/deepwiki.js"
   },
   "files": [
     "dist"
