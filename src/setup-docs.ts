@@ -69,7 +69,52 @@ and stays up to date. Without keys the server runs in setup mode (only
 
 ## Register with other MCP clients
 
-Add to the client's MCP config (e.g. \`mcp.json\`):
+**Codex CLI:**
+
+\`\`\`bash
+codex mcp add devin-api --env DEVIN_PERSONAL_API_KEY=<your-personal-key> -- npx -y -p @jsklan/devin-api-mcp devin-api
+\`\`\`
+
+Add \`--env DEVIN_SERVICE_API_KEY=<your-service-key>\` before the \`--\` to also
+enable the v3 tools. Equivalent \`~/.codex/config.toml\` entry:
+
+\`\`\`toml
+[mcp_servers.devin-api]
+command = "npx"
+args = ["-y", "-p", "@jsklan/devin-api-mcp", "devin-api"]
+env = { "DEVIN_PERSONAL_API_KEY" = "your_personal_key_here" }
+\`\`\`
+
+**Gemini CLI:**
+
+\`\`\`bash
+gemini mcp add -e DEVIN_PERSONAL_API_KEY=<your-personal-key> devin-api npx -y -p @jsklan/devin-api-mcp devin-api
+\`\`\`
+
+Add a second \`-e DEVIN_SERVICE_API_KEY=<your-service-key>\` to also enable the
+v3 tools.
+
+**VS Code (Copilot agent mode)** — note the config shape differs from other
+clients: a \`servers\` key (not \`mcpServers\`) with an explicit \`type\`. Add to
+\`.vscode/mcp.json\` (per-project) or the user-level \`mcp.json\`:
+
+\`\`\`json
+{
+  "servers": {
+    "devin-api": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "-p", "@jsklan/devin-api-mcp", "devin-api"],
+      "env": {
+        "DEVIN_PERSONAL_API_KEY": "your_personal_key_here"
+      }
+    }
+  }
+}
+\`\`\`
+
+**JSON-config clients** (Cursor, Windsurf, Claude Desktop, Cline, Roo Code,
+etc.) — add to the client's MCP config (e.g. \`mcp.json\`):
 
 \`\`\`json
 {

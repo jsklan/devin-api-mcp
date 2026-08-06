@@ -4,13 +4,47 @@ A single **`devin-api`** MCP server providing **full Devin API coverage** — ma
 
 Unlike the hosted [Devin MCP](https://docs.devin.ai/work-with-devin/devin-mcp), which routes all operational tools through the v3 API (rejecting personal `apk_` keys, so sessions can't be attributed to the dispatching user), this server backs the core tools with the **v1 API and your personal key** — sessions show up in *your* Devin dashboard.
 
+## The workflow
+
+The intended shape: a local agent (Claude Code, Codex, …) does the thinking on your machine — planning, design, review — consulting DeepWiki as an on-demand codebase expert, then delegates well-scoped implementation tasks to Devin cloud sessions and gathers the results.
+
+```mermaid
+flowchart LR
+    subgraph local["🖥️ Your machine"]
+        agent["Claude Code / Codex<br/><i>planning · design · review</i>"]
+    end
+    subgraph cloud["☁️ Devin cloud"]
+        wiki["DeepWiki<br/><i>codebase expert</i>"]
+        d1["Devin session"]
+        d2["Devin session"]
+    end
+    agent <-- "ask_question<br/>read_wiki_*" --> wiki
+    agent -- "create_session<br/>send_message" --> d1
+    agent -- "delegate scoped tasks" --> d2
+    d1 -- "gather_sessions → PRs, results" --> agent
+```
+
 ## Quickstart
+
+**Claude Code:**
 
 ```bash
 claude mcp add -s user -e DEVIN_PERSONAL_API_KEY=<your-personal-key> -- devin-api npx -y -p @jsklan/devin-api-mcp devin-api
 ```
 
-Get your personal key (`apk_user_` prefix) from [app.devin.ai](https://app.devin.ai) → Settings → API Keys. Optionally add `-e DEVIN_SERVICE_API_KEY=<org-service-key>` (`cog_` prefix, from org settings) to also enable the v3 organization tools (schedules, insights, archive, message history).
+**Codex:**
+
+```bash
+codex mcp add devin-api --env DEVIN_PERSONAL_API_KEY=<your-personal-key> -- npx -y -p @jsklan/devin-api-mcp devin-api
+```
+
+**Gemini CLI:**
+
+```bash
+gemini mcp add -e DEVIN_PERSONAL_API_KEY=<your-personal-key> devin-api npx -y -p @jsklan/devin-api-mcp devin-api
+```
+
+Get your personal key (`apk_user_` prefix) from [app.devin.ai](https://app.devin.ai) → Settings → API Keys. Optionally add a second `DEVIN_SERVICE_API_KEY=<org-service-key>` env var (`cog_` prefix, from org settings) to also enable the v3 organization tools (schedules, insights, archive, message history).
 
 ## The server documents itself
 
