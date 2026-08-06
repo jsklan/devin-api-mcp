@@ -4,14 +4,14 @@
     "name": "jsklan"
   },
   "metadata": {
-    "description": "MCP server for the Devin API — create, manage, and interact with Devin sessions, knowledge, playbooks, secrets, and attachments",
-    "version": "0.6.0"
+    "description": "MCP server for the Devin API \u2014 create, manage, and interact with Devin sessions, knowledge, playbooks, secrets, and attachments",
+    "version": "1.0.0"
   },
   "plugins": [
     {
       "name": "devin-api",
       "source": "./",
-      "description": "Full Devin API coverage — manage sessions, knowledge, playbooks, secrets, and attachments from Claude Code",
+      "description": "Full Devin API coverage \u2014 manage sessions, knowledge, playbooks, secrets, and attachments from Claude Code",
       "category": "integrations",
       "tags": [
         "devin",

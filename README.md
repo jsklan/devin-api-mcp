@@ -1,15 +1,12 @@
 # devin-api-mcp
 
-MCP servers providing **full Devin API coverage** — manage sessions, knowledge, playbooks, secrets, schedules, and attachments programmatically from any MCP client — plus a documentation-only DeepWiki proxy.
+A single **`devin-api`** MCP server providing **full Devin API coverage** — manage sessions, knowledge, playbooks, secrets, schedules, and attachments programmatically from any MCP client — plus a documentation-only DeepWiki proxy.
 
-The hosted [Devin MCP](https://docs.devin.ai/work-with-devin/devin-mcp) server bundles documentation lookups together with session/platform management in one server. This package splits those concerns: the `devin-api-*` servers give you everything except docs, and the `deepwiki` proxy gives you docs **only** (so it can't be confused for a delegation tool).
+The hosted [Devin MCP](https://docs.devin.ai/work-with-devin/devin-mcp) server bundles documentation lookups together with session/platform management in one server, and routes all operational tools through the v3 API (which rejects personal `apk_` keys, so sessions can't be attributed to the dispatching user). This package splits those concerns: the `devin-api` server gives you everything except docs — with sessions attributed to *you* — and the `deepwiki` proxy gives you docs **only** (so it can't be confused for a delegation tool).
 
 ## Servers
 
-This package exposes three MCP servers:
-
-- **devin-api-v1** — Legacy v1 API (19 tools). Uses a **personal API key** (`apk_user_` prefix).
-- **devin-api-v3** — v3 Organization API (33 tools). Uses a **service user key** (`cog_` prefix). Auto-discovers your `org_id` at startup via `/v3/self`.
+- **devin-api** — the unified server. Install once; the tools it exposes depend on which API keys you supply (see below). Tools whose backing key is absent are simply not registered — nothing shows up broken.
 - **deepwiki** — a read-only **proxy** to the upstream Devin MCP (`https://mcp.devin.ai/mcp`, personal key) that re-exposes ONLY `ask_question`, `read_wiki_structure`, and `read_wiki_contents`. Private repos work (it authenticates with your personal key), but session/platform tools are filtered out — there is no way to create or manage a Devin session through it. Set the upstream with `DEEPWIKI_UPSTREAM_URL` (default `https://mcp.devin.ai/mcp`) and optionally `DEVIN_ORG_ID`.
 
   ```json
@@ -24,28 +21,28 @@ This package exposes three MCP servers:
   }
   ```
 
+## Credentials
+
+The `devin-api` server takes up to two keys. Follow the [Devin API authentication guide](https://docs.devin.ai/api-reference/authentication) to generate them:
+
+| Environment Variable | Key Prefix | Where to Get It | Unlocks |
+|----------------------|------------|-----------------|---------|
+| `DEVIN_PERSONAL_API_KEY` (required in practice) | `apk_user_` | Devin account settings | The core v1 tool set — sessions, knowledge, playbooks, secrets, attachments. Sessions are attributed to **you** (they appear in your own Devin dashboard). |
+| `DEVIN_SERVICE_API_KEY` (optional) | `cog_` | Devin organization settings | The additional v3 Organization tool set — schedules, session insights, archive, message history, and more. Runs as a service user. |
+
+At least one key is required. `DEVIN_API_KEY` is accepted as a fallback for the personal key (backward compatibility).
+
+**Attribution rule:** when both keys are present, capabilities that exist in both APIs (session create/list/get, knowledge, playbooks, secrets, attachment upload) are backed by the **v1 API with your personal key**, so sessions stay user-attributed. The service key only adds the v3-exclusive tools.
+
 ## Setup
 
-### 1. Get your API keys
-
-Follow the [Devin API authentication guide](https://docs.devin.ai/api-reference/authentication) to generate your keys:
-
-| Server | Environment Variable | Key Prefix | Where to Get It |
-|--------|---------------------|------------|-----------------|
-| v1 | `DEVIN_PERSONAL_API_KEY` | `apk_user_` | Devin account settings |
-| v3 | `DEVIN_SERVICE_API_KEY` | `cog_` | Devin organization settings |
-
-> **Note:** The v1 server also accepts `DEVIN_API_KEY` as a fallback for backward compatibility.
-
-### 2. Register with Claude Code
+### Register with Claude Code
 
 ```bash
-# v1 (personal API — sessions, knowledge, playbooks, secrets, attachments)
-claude mcp add -s user -e DEVIN_PERSONAL_API_KEY=<your-personal-key> -- devin-api-v1 npx -y -p @jsklan/devin-api-mcp devin-api-v1
-
-# v3 (organization API — adds schedules, more session tools)
-claude mcp add -s user -e DEVIN_SERVICE_API_KEY=<your-service-key> -- devin-api-v3 npx -y -p @jsklan/devin-api-mcp devin-api-v3
+claude mcp add -s user -e DEVIN_PERSONAL_API_KEY=<your-personal-key> -- devin-api npx -y -p @jsklan/devin-api-mcp devin-api
 ```
+
+Add `-e DEVIN_SERVICE_API_KEY=<your-service-key>` to the same command to also enable the v3 tools.
 
 ### Alternative: Install as a Claude Code plugin
 
@@ -54,27 +51,21 @@ claude mcp add -s user -e DEVIN_SERVICE_API_KEY=<your-service-key> -- devin-api-
 3. Enter `jsklan/devin-api-mcp`
 4. Go to **Discover**, find **devin-api**, and install it
 
-Make sure `DEVIN_PERSONAL_API_KEY` and/or `DEVIN_SERVICE_API_KEY` are set in your environment. The plugin will start the MCP servers automatically and stay up to date.
+Make sure `DEVIN_PERSONAL_API_KEY` (and optionally `DEVIN_SERVICE_API_KEY`) is set in your environment. The plugin starts the MCP server automatically and stays up to date.
 
-### 3. Register with other MCP clients
+### Register with other MCP clients
 
 Add to your MCP config (e.g. `mcp.json`):
 
 ```json
 {
   "mcpServers": {
-    "devin-api-v1": {
+    "devin-api": {
       "command": "npx",
-      "args": ["-y", "-p", "@jsklan/devin-api-mcp", "devin-api-v1"],
+      "args": ["-y", "-p", "@jsklan/devin-api-mcp", "devin-api"],
       "env": {
-        "DEVIN_PERSONAL_API_KEY": "your_personal_key_here"
-      }
-    },
-    "devin-api-v3": {
-      "command": "npx",
-      "args": ["-y", "-p", "@jsklan/devin-api-mcp", "devin-api-v3"],
-      "env": {
-        "DEVIN_SERVICE_API_KEY": "your_service_key_here"
+        "DEVIN_PERSONAL_API_KEY": "your_personal_key_here",
+        "DEVIN_SERVICE_API_KEY": "your_service_key_here_or_omit"
       }
     }
   }
@@ -83,79 +74,64 @@ Add to your MCP config (e.g. `mcp.json`):
 
 ## Tools
 
-### v1 Server (19 tools)
+Which tools you get depends on which keys are set. "Key" below shows the backing API when both keys are present.
 
-#### Sessions
-| Tool | Description |
-|------|-------------|
-| `create_session` | Start a new Devin session with a prompt (supports playbooks, tags, knowledge, secrets, structured output) |
-| `list_sessions` | List recent sessions with status and metadata (filterable by tags, user) |
-| `get_session` | Get session details including messages and structured output |
-| `send_message` | Send a follow-up message to a running session |
-| `terminate_session` | Stop a running session |
-| `update_session_tags` | Replace tags on a session |
+### Sessions
 
-#### Knowledge
-| Tool | Description |
-|------|-------------|
-| `list_knowledge` | List all knowledge entries and folders |
-| `create_knowledge` | Create a knowledge entry (teaches Devin domain-specific info) |
-| `update_knowledge` | Update an existing knowledge entry |
-| `delete_knowledge` | Permanently delete a knowledge entry |
+| Tool | Key | Description |
+|------|-----|-------------|
+| `create_session` | personal (v1) | Start a new Devin session with a prompt (supports playbooks, tags, knowledge, secrets, structured output) |
+| `list_sessions` | personal (v1) | List recent sessions with status and metadata (filterable by tags, user) |
+| `get_session` | personal (v1) | Get session details including messages and structured output |
+| `send_message` | personal (v1) | Send a follow-up message to a running session |
+| `gather_sessions` | personal (v1) | Poll sessions until each settles (blocked/finished/expired) or a timeout elapses — wait for dispatched work |
+| `terminate_session` | personal (v1) | Stop a running session |
+| `update_session_tags` | personal (v1) | Replace tags on a session |
+| `delete_session` | service (v3) | Delete or archive a session |
+| `get_messages` | service (v3) | Paginated session message history |
+| `add_session_tags` / `replace_session_tags` / `get_session_tags` | service (v3) | Tag management |
+| `get_session_insights` / `list_session_insights` / `generate_session_insights` | service (v3) | AI-generated session insights |
+| `get_session_attachments` | service (v3) | List a session's attachments |
+| `archive_session` | service (v3) | Archive a session |
 
-#### Playbooks
-| Tool | Description |
-|------|-------------|
-| `list_playbooks` | List available playbooks (titles and IDs) |
-| `get_playbook` | Get full playbook details |
-| `create_playbook` | Create a new team playbook |
-| `update_playbook` | Update an existing playbook |
-| `delete_playbook` | Delete a team playbook |
+### Knowledge, Playbooks, Secrets, Attachments
 
-#### Secrets
-| Tool | Description |
-|------|-------------|
-| `list_secrets` | List secret metadata (values are never returned) |
-| `create_secret` | Create a new encrypted secret |
-| `delete_secret` | Permanently delete a secret |
+| Tool | Key | Description |
+|------|-----|-------------|
+| `list_knowledge` / `create_knowledge` / `update_knowledge` / `delete_knowledge` | personal (v1) | Knowledge entries teach Devin domain-specific info |
+| `list_playbooks` / `get_playbook` / `create_playbook` / `update_playbook` / `delete_playbook` | personal (v1) | Reusable instruction sets for sessions |
+| `list_secrets` / `create_secret` / `delete_secret` | personal (v1) | Secret metadata and management (values never returned) |
+| `upload_attachment` | personal (v1) | Upload a file for use in session prompts |
+| `get_attachment` | service (v3) | Get an attachment's download URL |
 
-#### Attachments
-| Tool | Description |
-|------|-------------|
-| `upload_attachment` | Upload a file for use in sessions (returns URL for `ATTACHMENT:"<url>"` format) |
+### Schedules (service key only)
 
-### v3 Server (33 tools)
-
-The v3 server includes all the same categories as v1 (with expanded session tools) plus **schedules** and an additional attachment tool. All operations are scoped to your organization.
-
-#### Sessions (14 tools)
-Expanded session management including listing by status, bulk operations, and session events.
-
-#### Knowledge (4 tools)
-Same as v1 — list, create, update, delete.
-
-#### Playbooks (5 tools)
-Same as v1 — list, get, create, update, delete.
-
-#### Secrets (3 tools)
-Same as v1 — list, create, delete.
-
-#### Schedules (5 tools)
 | Tool | Description |
 |------|-------------|
 | `list_schedules` | List scheduled Devin sessions |
 | `get_schedule` | Get schedule details |
-| `create_schedule` | Create a recurring scheduled session |
+| `create_schedule` | Create a recurring or one-time scheduled session |
 | `update_schedule` | Update an existing schedule |
 | `delete_schedule` | Delete a schedule |
 
-#### Attachments (2 tools)
-Upload and manage files for use in sessions.
+With only the personal key you get 20 tools; with only the service key, 33 (the v3 variants of everything above except `terminate_session`, `update_session_tags`, and `gather_sessions`); with both, 36.
+
+## Migrating from `devin-api-v1` / `devin-api-v3` (< 1.0.0)
+
+The two servers were unified in 1.0.0. The old `devin-api-v1` and `devin-api-v3` bin names still work as **deprecated aliases** — both now launch the unified server, which gates tools on whichever keys are set — but you should re-register under the single `devin-api` name:
+
+```bash
+claude mcp remove devin-api-v1
+claude mcp remove devin-api-v3
+claude mcp add -s user -e DEVIN_PERSONAL_API_KEY=<your-personal-key> -e DEVIN_SERVICE_API_KEY=<your-service-key> -- devin-api npx -y -p @jsklan/devin-api-mcp devin-api
+```
+
+Tool names are unchanged, so existing prompts and automations keep working. The aliases will be removed in a future major version.
 
 ## API Coverage
 
-- **v1 server** wraps the [Devin REST API v1](https://docs.devin.ai/api-reference/v1/overview.md) — 19 tools across 5 categories.
-- **v3 server** wraps the Devin REST API v3 — 33 tools across 6 categories. Enterprise (`/v3/enterprise/...`) and beta (`/v3beta1/...`) endpoints are intentionally excluded.
+- The v1 tool set wraps the [Devin REST API v1](https://docs.devin.ai/api-reference/v1/overview.md).
+- The v3 tool set wraps the Devin REST API v3 organization endpoints (`org_id` auto-discovered at startup via `/v3/self`). Enterprise (`/v3/enterprise/...`) and beta (`/v3beta1/...`) endpoints are intentionally excluded.
 
 Written in TypeScript with Zod schema validation.
 
