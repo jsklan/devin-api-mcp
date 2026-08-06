@@ -1,7 +1,7 @@
 {
   "name": "devin-api",
-  "version": "0.6.0",
-  "description": "MCP servers for the Devin API — v1 (legacy) and v3 (organization) endpoints",
+  "version": "1.0.0",
+  "description": "MCP servers for the Devin API \u2014 v1 (legacy) and v3 (organization) endpoints",
   "author": {
     "name": "jsklan"
   },
