@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 
-export type ToolBacking = 'v1' | 'v3'
+export type ToolBacking = 'v1' | 'v3' | 'docs' | 'setup'
 
 export interface DevinCredentials {
 	personalKey: string | undefined

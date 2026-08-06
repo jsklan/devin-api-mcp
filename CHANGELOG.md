@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+
+**DeepWiki merged into the unified server.** The three docs tools (`ask_question`, `read_wiki_structure`, `read_wiki_contents`) are now registered on `devin-api` whenever the personal key is set — one server, one config entry. They proxy to the upstream Devin MCP (`mcp.devin.ai`) exactly as the standalone server did; only those three read-only tools are ever forwarded.
+
+- **Self-documenting setup.** New always-registered `get_setup_docs` tool serves the full credential/setup/migration docs (single source of truth in `src/setup-docs.ts`; the README is now a thin quickstart pointing at it).
+- **Setup mode.** With no keys configured the server no longer exits — it starts with only `get_setup_docs` and instructions telling the connected agent to walk the user through credential setup. Fresh installs onboard themselves.
+- **Deprecated:** the standalone `deepwiki` bin (still works, prints a warning; remove the separate config entry).
+- Tool counts: personal key → 24, service key → 34, both → 40 (includes 3 docs tools + `get_setup_docs`).
+
 ## 1.0.0
 
 **Breaking-ish:** the `devin-api-v1` and `devin-api-v3` servers are unified into a single **`devin-api`** server. Tool names are unchanged; the old bin names remain as deprecated aliases that launch the unified server.

@@ -1,6 +1,6 @@
 # devin-api-mcp
 
-MCP servers for the Devin REST API. TypeScript, built with `@modelcontextprotocol/sdk` and `zod`.
+MCP server for the Devin REST API. TypeScript, built with `@modelcontextprotocol/sdk` and `zod`.
 
 ## Build & Run
 
@@ -8,33 +8,44 @@ MCP servers for the Devin REST API. TypeScript, built with `@modelcontextprotoco
 npm run build      # tsc → dist/
 npm test           # build + node --test (gating/assembly tests in test/)
 npm run start      # node dist/index.js (unified devin-api server)
-node dist/deepwiki.js   # doc-only DeepWiki proxy
 ```
 
-## Servers
+## The server
 
-This package exposes two MCP servers:
+One unified **devin-api** server (`src/index.ts`). Registers tools based on which keys are present:
 
-- **devin-api** (`src/index.ts`) — the unified server. Registers tools based on which keys are present:
-  - `DEVIN_PERSONAL_API_KEY` (`apk_user_` prefix; `DEVIN_API_KEY` fallback) → the v1 tool set (20 tools, incl. `gather_sessions`). Sessions are attributed to the key's user.
-  - `DEVIN_SERVICE_API_KEY` (`cog_` prefix) → the v3 Organization tool set (33 tools). `org_id` auto-discovered via `/v3/self` at startup.
-  - **Gating:** a tool whose backing key is absent is not registered at all (absent from `tools/list`, never present-but-erroring). At least one key is required or the server exits.
-  - **Attribution rule:** when both keys are present, the 17 overlapping tool names (session create/list/get/message, knowledge, playbooks, secrets, attachment upload) are v1-backed so sessions stay user-attributed; v3 contributes only its 16 exclusive tools (36 total). This is implemented as first-registration-wins dedup in `src/gating.ts` — v1 registers first.
-  - `devin-api-v1` (`src/v1.ts`) and `devin-api-v3` (`src/v3.ts`) are deprecated bin aliases that print a warning and launch the unified server.
-- **deepwiki** (`src/deepwiki.ts`) — a documentation-only **proxy**. It is the odd one out: instead of wrapping the REST API, it connects as an MCP *client* to the upstream Devin MCP server (`https://mcp.devin.ai/mcp`, `DEVIN_PERSONAL_API_KEY`) and re-exposes ONLY the three read-only DeepWiki tools (`ask_question`, `read_wiki_structure`, `read_wiki_contents`). All session/knowledge/playbook/schedule tools are filtered out by construction — there is no way to create or manage a Devin session through it. This keeps "Devin = delegation (CLI)" and "DeepWiki = read-only arch/design (MCP)" cleanly separate.
+- `DEVIN_PERSONAL_API_KEY` (`apk_user_` prefix; `DEVIN_API_KEY` fallback) → the v1 tool set (20 tools, incl. `gather_sessions`) **plus** the 3 DeepWiki docs proxy tools. Sessions are attributed to the key's user.
+- `DEVIN_SERVICE_API_KEY` (`cog_` prefix) → the v3 Organization tool set (33 tools). `org_id` auto-discovered via `/v3/self` at startup.
+- `get_setup_docs` is **always** registered — it serves the canonical setup/credential docs from `src/setup-docs.ts`. With no keys at all the server starts in **setup mode** (only that tool, instructions tell the agent to walk the user through setup) instead of exiting.
+- **Gating:** a tool whose backing key is absent is not registered at all (absent from `tools/list`, never present-but-erroring).
+- **Attribution rule:** when both keys are present, the 17 overlapping tool names (session create/list/get/message, knowledge, playbooks, secrets, attachment upload) are v1-backed so sessions stay user-attributed; v3 contributes only its 16 exclusive tools. Implemented as first-registration-wins dedup in `src/gating.ts` — v1 registers first. Totals: personal 24, service 34, both 40.
+- **DeepWiki tools** (`ask_question`, `read_wiki_structure`, `read_wiki_contents`) are statically-registered proxies: schemas mirror the upstream Devin MCP (`https://mcp.devin.ai/mcp`, override with `DEEPWIKI_UPSTREAM_URL`, optional `DEVIN_ORG_ID` header); calls are forwarded via a lazy memoized MCP client authenticated with the personal key. Only these three read-only tools are ever forwarded.
+
+Deprecated bin aliases (print a warning, kept for back-compat, removal in a future major):
+
+- `devin-api-v1` / `devin-api-v3` (`src/v1.ts`, `src/v3.ts`) → launch the unified server.
+- `deepwiki` (`src/deepwiki.ts`) → still runs the standalone docs-only proxy for configs that register it separately; the same tools live in the unified server since 1.1.0.
 
 Enterprise endpoints (`/v3/enterprise/...`) and beta endpoints (`/v3beta1/...`) are intentionally excluded.
+
+## Docs single-source rule
+
+`src/setup-docs.ts` is the **single source of truth** for setup/credential/migration documentation, served via the `get_setup_docs` tool. The README is deliberately a thin quickstart that points at it — when changing credentials, env vars, install flows, or migration guidance, edit `setup-docs.ts` (and only touch the README if the quickstart command itself changes). Do not re-add detailed tables to the README.
 
 ## Project Structure
 
 ```
 src/
-  index.ts           — unified devin-api server entry point
+  index.ts           — unified devin-api server entry point (setup-mode aware)
   server.ts          — buildServer(env): pure tool-set assembly (no network; testable)
   gating.ts          — credential resolution + dedup proxy (first registration wins)
+  setup-docs.ts      — canonical setup/credential docs (served by get_setup_docs)
   v1.ts              — deprecated alias → index.js
   v3.ts              — deprecated alias → index.js
-  deepwiki.ts        — doc-only filtering proxy to mcp.devin.ai (client + server)
+  deepwiki.ts        — deprecated standalone docs-only proxy bin
+  deepwiki/
+    shared.ts         — lazy upstream MCP client (mcp.devin.ai), callUpstreamTool
+    tools.ts          — registerDeepwikiTools: 3 static proxy tools
   v1/
     shared.ts         — v1 fetch helpers (devinFetch etc.), session formatting
     tools.ts          — registerV1Tools: session (7, incl. gather_sessions), knowledge (4), playbook (5), secrets (3), attachment (1)

@@ -1,78 +1,30 @@
 #!/usr/bin/env node
 
 /**
- * deepwiki — a documentation-only proxy MCP server.
+ * deepwiki — DEPRECATED standalone documentation-only proxy MCP server.
  *
- * Connects as an MCP client to the upstream Devin MCP server
- * (https://mcp.devin.ai/mcp, authenticated with a personal apk_user_ key so
- * private repos work) and re-exposes ONLY the read-only DeepWiki tools:
+ * As of 1.1.0 the DeepWiki tools (ask_question, read_wiki_structure,
+ * read_wiki_contents) are part of the unified `devin-api` server, registered
+ * whenever DEVIN_PERSONAL_API_KEY is set. This bin is kept as a back-compat
+ * alias for configs that still register a separate `deepwiki` server; it will
+ * be removed in a future major version.
  *
- *   - ask_question
- *   - read_wiki_structure
- *   - read_wiki_contents
- *
- * Everything else the upstream exposes (session create/interact, knowledge,
- * playbooks, schedules, …) is intentionally NOT forwarded. By construction
- * there is no way to create or manage a Devin session through this server —
- * those go through the `devin` CLI. This keeps the two concerns separate:
- * Devin = remote delegation target (CLI), DeepWiki = read-only arch/design
- * expert (this MCP).
+ * It connects as an MCP client to the upstream Devin MCP server
+ * (https://mcp.devin.ai/mcp, personal apk_user_ key so private repos work)
+ * and re-exposes ONLY the read-only DeepWiki tools. Session/platform tools
+ * are filtered out by construction.
  */
 
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
+import { callUpstreamTool, DEEPWIKI_TOOLS, getUpstream } from './deepwiki/shared.js'
 
-const UPSTREAM_URL = process.env.DEEPWIKI_UPSTREAM_URL || 'https://mcp.devin.ai/mcp'
-
-/** The only tools this proxy will ever surface or forward. */
-const ALLOWED_TOOLS = new Set(['ask_question', 'read_wiki_structure', 'read_wiki_contents'])
-
-function getApiKey(): string {
-	const key = process.env.DEVIN_PERSONAL_API_KEY || process.env.DEVIN_API_KEY
-	if (!key) {
-		throw new Error(
-			'DEVIN_PERSONAL_API_KEY environment variable is required. ' +
-				'Get your personal key (apk_user_ prefix) from app.devin.ai/settings/api-keys.',
-		)
-	}
-	return key
-}
-
-function upstreamHeaders(): Record<string, string> {
-	const headers: Record<string, string> = { Authorization: `Bearer ${getApiKey()}` }
-	if (process.env.DEVIN_ORG_ID) {
-		headers['X-Org-Id'] = process.env.DEVIN_ORG_ID
-	}
-	return headers
-}
-
-// Lazily connect to the upstream server and memoize the client. This way the
-// proxy still starts (and reports clean errors per-call) even if the upstream
-// is briefly unreachable at launch.
-let upstreamPromise: Promise<Client> | undefined
-
-function getUpstream(): Promise<Client> {
-	if (!upstreamPromise) {
-		upstreamPromise = (async () => {
-			const client = new Client({ name: 'deepwiki-proxy', version: '0.1.0' }, { capabilities: {} })
-			const transport = new StreamableHTTPClientTransport(new URL(UPSTREAM_URL), {
-				requestInit: { headers: upstreamHeaders() },
-			})
-			try {
-				await client.connect(transport)
-			} catch (err) {
-				// Reset so the next call retries the connection.
-				upstreamPromise = undefined
-				throw err
-			}
-			return client
-		})()
-	}
-	return upstreamPromise
-}
+console.error(
+	'[deepwiki] The standalone "deepwiki" server is deprecated — the same docs tools are part of the ' +
+		'unified "devin-api" server whenever DEVIN_PERSONAL_API_KEY is set. Remove this entry from your ' +
+		'MCP config and register "devin-api" instead.',
+)
 
 const server = new Server(
 	{ name: 'deepwiki', version: '0.1.0' },
@@ -92,12 +44,12 @@ const server = new Server(
 server.setRequestHandler(ListToolsRequestSchema, async () => {
 	const upstream = await getUpstream()
 	const { tools } = await upstream.listTools()
-	return { tools: tools.filter((t) => ALLOWED_TOOLS.has(t.name)) }
+	return { tools: tools.filter((t) => DEEPWIKI_TOOLS.has(t.name)) }
 })
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
 	const { name, arguments: args } = request.params
-	if (!ALLOWED_TOOLS.has(name)) {
+	if (!DEEPWIKI_TOOLS.has(name)) {
 		return {
 			content: [
 				{
@@ -112,8 +64,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 			isError: true,
 		}
 	}
-	const upstream = await getUpstream()
-	return (await upstream.callTool({ name, arguments: args ?? {} })) as Awaited<ReturnType<typeof upstream.callTool>>
+	return await callUpstreamTool(name, args ?? {})
 })
 
 const transport = new StdioServerTransport()

@@ -1,7 +1,7 @@
 {
   "name": "devin-api",
-  "version": "1.0.0",
-  "description": "MCP servers for the Devin API \u2014 v1 (legacy) and v3 (organization) endpoints",
+  "version": "1.1.0",
+  "description": "Unified MCP server for the Devin API — sessions, knowledge, playbooks, secrets, schedules, attachments, and DeepWiki docs tools",
   "author": {
     "name": "jsklan"
   },
